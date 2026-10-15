@@ -125,18 +125,6 @@
                     <div class="organizer-attendee-empty">No confirmed or waitlisted attendees yet.</div>
                     {% endfor %}
                 </div>
-
-                <div class="organizer-tools-footer-actions">
-                    {% for template in badge_templates %}
-                    <a href="{% url 'generate_badges' event.id %}?template={{ template.key }}" class="organizer-tools-btn organizer-badge-btn organizer-order-link">
-                        <span class="organizer-badge-btn-name"><i class="material-icons">print</i> {{ template.name }}</span>
-                        <span class="organizer-badge-btn-dim">{{ template.dimensions }} · {{ template.layout }}</span>
-                    </a>
-                    {% endfor %}
-                    <button type="button" class="organizer-tools-btn organizer-tools-btn--secondary" id="resetOrder">
-                        <i class="material-icons">refresh</i> Reset to RSVP order
-                    </button>
-                </div>
             </div>
         </div>
     </div>
@@ -289,10 +277,6 @@ document.addEventListener('DOMContentLoaded', function() {
             return closest;
         }, { offset: Number.NEGATIVE_INFINITY }).element;
     }
-
-    document.getElementById('resetOrder').addEventListener('click', function() {
-        location.reload();
-    });
 });
 </script>
 {% endblock %}

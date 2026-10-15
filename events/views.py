@@ -1934,28 +1934,25 @@ def generate_badges(request, event_id):
 
         name_x = x + (badge_width / 2)
         name_y = y + (badge_height / 2) - (font_size * 0.3)
-        if rsvp.custom_rank:
-            name_y += font_size * 0.15
         p.drawCentredString(name_x, name_y, name)
 
-        if rsvp.custom_rank:
-            rank_font_size = spec['rank_font']
-            p.setFont(font_name, rank_font_size)
-            rank_label = rsvp.custom_rank.upper()
-            if p.stringWidth(rank_label, font_name, rank_font_size) > available:
-                while rank_label and p.stringWidth(rank_label + '...', font_name, rank_font_size) > available:
+        meta_font_size = spec['meta_font']
+        p.setFont(font_name, meta_font_size)
+        badge_num_str = f'{badge_num}'
+        p.drawString(x + edge, y + edge, badge_num_str)
+
+        rank_label = (rsvp.custom_rank or '').strip().upper()
+        if rank_label:
+            max_rank_width = badge_width - (2 * edge) - p.stringWidth(badge_num_str + '  ', font_name, meta_font_size)
+            if p.stringWidth(rank_label, font_name, meta_font_size) > max_rank_width:
+                while rank_label and p.stringWidth(rank_label + '...', font_name, meta_font_size) > max_rank_width:
                     rank_label = rank_label[:-1]
                 rank_label = (rank_label + '...') if rank_label else '...'
-            p.drawCentredString(name_x, name_y - font_size * 0.55, rank_label)
-
-        p.setFont(font_name, spec['meta_font'])
-        status_label = rsvp.get_status_display().upper()
-        p.drawString(x + edge, y + edge, f'{badge_num}')
-        p.drawString(
-            x + badge_width - p.stringWidth(status_label, font_name, spec['meta_font']) - edge,
-            y + edge,
-            status_label,
-        )
+            p.drawString(
+                x + badge_width - p.stringWidth(rank_label, font_name, meta_font_size) - edge,
+                y + edge,
+                rank_label,
+            )
 
     p.save()
     return response
