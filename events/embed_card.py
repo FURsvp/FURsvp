@@ -442,7 +442,7 @@ def site_card_png():
     draw = ImageDraw.Draw(image)
     draw.text((72, 150), 'FURsvp', font=_font('Baloo2-ExtraBold.ttf', 92), fill='white')
     lead = _font('Baloo2-SemiBold.ttf', 40)
-    lines = _wrap('Find your next pony event.', lead, 820, 2)
+    lines = _wrap('Find your next furry event.', lead, 820, 2)
     y = _paint_copy(draw, lines, lead, 72, 270, (224, 231, 255, 255), 8)
     detail = _font('Baloo2-Medium.ttf', 30)
     _paint_copy(
