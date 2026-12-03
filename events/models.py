@@ -65,12 +65,36 @@ class Event(models.Model):
         blank=True,
         help_text='Last day of the event. Defaults to the start date when unset.',
     )
+    rsvp_close_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text='Last day guests can RSVP. Leave blank to accept RSVPs until the event starts.',
+    )
     start_time = models.TimeField(null=True, blank=True, default=time(0, 0, 0))
     end_time = models.TimeField(null=True, blank=True, default=time(0, 0, 0))
     description = models.TextField(blank=True)
     address = models.CharField(max_length=255, blank=True, null=True)
-    city = models.CharField(max_length=50, blank=True, null=True)
-    state = models.CharField(max_length=50, blank=True, null=True)
+    city = models.CharField(max_length=100, blank=True, null=True)
+    state = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        help_text='State, province, or region, when the country has one.',
+    )
+    country = models.CharField(max_length=100, blank=True, null=True)
+    is_virtual = models.BooleanField(default=False, help_text='This event has an online meeting.')
+    meeting_place = models.CharField(
+        max_length=200,
+        blank=True,
+        default='',
+        help_text='Where the online meeting is held, such as Zoom or a Discord channel.',
+    )
+    meeting_link = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text='Link attendees use to join the online meeting.',
+    )
     organizer = models.ForeignKey(User, on_delete=models.CASCADE)
     STATUS_CHOICES = [
         ('active', 'Active'),
@@ -225,7 +249,7 @@ class Event(models.Model):
         self.ends_at = ends_at
 
     def get_event_timezone_name(self):
-        return self.timezone or timezone_name_for_location(self.state, self.city)
+        return self.timezone or timezone_name_for_location(self.state, self.city, self.country)
 
     def get_event_tz(self):
         return get_zone(self.get_event_timezone_name())
@@ -266,10 +290,27 @@ class Event(models.Model):
     def is_multi_day(self):
         return self.effective_end_date > self.date
 
+    def event_local_date(self, now=None):
+        now = now or timezone.now()
+        if timezone.is_naive(now):
+            now = timezone.make_aware(now, timezone.get_current_timezone())
+        return now.astimezone(self.get_event_tz()).date()
+
+    def rsvp_close_date_passed(self, now=None):
+        """True once the RSVP close date's calendar day has ended in the event timezone."""
+        if not self.rsvp_close_date:
+            return False
+        return self.event_local_date(now) > self.rsvp_close_date
+
     @property
     def rsvps_locked(self):
         """Prevent RSVP changes once the event starts or is cancelled."""
         return self.status != 'active' or self.has_started()
+
+    @property
+    def signups_closed(self):
+        """New RSVPs are closed. Existing RSVPs can still be removed until the event starts."""
+        return self.rsvps_locked or self.rsvp_close_date_passed()
 
 class RSVP(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='rsvps')

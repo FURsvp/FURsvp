@@ -141,8 +141,11 @@
                                                 <span><i class="material-icons">schedule</i>{{ event.start_time|time:"g:i A" }}{% if event.end_time %} – {{ event.end_time|time:"g:i A" }}{% endif %}</span>
                                                 {% endif %}
                                                 <span><i class="material-icons">groups</i>{{ event.group.name }}</span>
-                                                {% if event.city %}
-                                                <span><i class="material-icons">location_on</i>{{ event.city }}{% if event.state %}, {{ event.state|state_abbr }}{% endif %}</span>
+                                                {% if event|event_place %}
+                                                <span><i class="material-icons">location_on</i>{{ event|event_place }}</span>
+                                                {% endif %}
+                                                {% if event.rsvp_close_date and event.status == 'active' and not event.has_started %}
+                                                <span><i class="material-icons">event_busy</i>{% if event.rsvp_close_date_passed %}RSVPs closed{% else %}RSVPs close {{ event.rsvp_close_date|date:"M j" }}{% endif %}</span>
                                                 {% endif %}
                                             </div>
                                         </div>

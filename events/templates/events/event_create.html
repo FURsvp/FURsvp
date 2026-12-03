@@ -1,5 +1,6 @@
 {% extends 'events/base.html' %}
 {% block title %}Create Event - FURsvp{% endblock %}
+{% load static %}
 {% load widget_tweaks %}
 
 {% block content %}
@@ -89,7 +90,7 @@
                 <div class="event-wizard-step" data-step="2" data-step-title="Schedule">
                     <div class="event-wizard-step-header">
                         <h2 class="event-wizard-step-heading">Date &amp; time</h2>
-                        <p class="event-wizard-step-desc">When does your event start and end? Times use the local timezone for the event location (set on the next step).</p>
+                        <p class="event-wizard-step-desc">When does your event start and end? In-person times use the location on the next step. Virtual events use the time zone you select there.</p>
                     </div>
                     <div class="event-editor-panel">
                         <div class="event-editor-grid event-editor-grid--4">
@@ -125,6 +126,17 @@
                                     {{ form.end_time|attr:'placeholder:End time'|attr:'required' }}
                                 </div>
                                 {% if form.end_time.errors %}<div class="invalid-feedback d-block">{{ form.end_time.errors }}</div>{% endif %}
+                            </div>
+                        </div>
+                        <div class="event-editor-grid mt-3">
+                            <div class="auth-field mb-0">
+                                <label for="{{ form.rsvp_close_date.id_for_label }}" class="auth-form-label">RSVP close date <span class="text-muted">(optional)</span></label>
+                                <div class="input-group auth-input-group">
+                                    <span class="input-group-text"><i class="material-icons">event_busy</i></span>
+                                    {{ form.rsvp_close_date|attr:'placeholder:Open until event starts' }}
+                                </div>
+                                {% if form.rsvp_close_date.errors %}<div class="invalid-feedback d-block">{{ form.rsvp_close_date.errors }}</div>{% endif %}
+                                <div class="auth-field-help">Last day people can sign up. Leave blank to keep RSVPs open until the event starts.</div>
                             </div>
                         </div>
                     </div>
@@ -166,10 +178,46 @@
                 <div class="event-wizard-step" data-step="3" data-step-title="Location">
                     <div class="event-wizard-step-header">
                         <h2 class="event-wizard-step-heading">Location</h2>
-                        <p class="event-wizard-step-desc">Where will your event take place? The state sets the event timezone used for start/end times. All fields are optional for online or TBA events.</p>
+                        <p class="event-wizard-step-desc">Where will your event take place? City, state or province, and country set the time zone. A virtual event turns those fields off and lets you pick a time zone instead.</p>
                     </div>
                     <div class="event-editor-panel">
-                        <div class="auth-field">
+                        <div class="event-editor-perms">
+                            <label class="event-editor-perm">
+                                {{ form.is_virtual }}
+                                <span>Virtual event</span>
+                            </label>
+                        </div>
+                        <div id="virtualMeetingFields" class="mt-3" {% if not form.is_virtual.value %}hidden{% endif %}>
+                            <div class="event-editor-grid">
+                                <div class="auth-field mb-0">
+                                    <label for="{{ form.meeting_place.id_for_label }}" class="auth-form-label">Meeting place</label>
+                                    <div class="input-group auth-input-group">
+                                        <span class="input-group-text"><i class="material-icons">videocam</i></span>
+                                        {{ form.meeting_place|attr:'placeholder:Zoom, Discord, Google Meet' }}
+                                    </div>
+                                    {% if form.meeting_place.errors %}<div class="invalid-feedback d-block">{{ form.meeting_place.errors }}</div>{% endif %}
+                                </div>
+                                <div class="auth-field mb-0">
+                                    <label for="{{ form.meeting_link.id_for_label }}" class="auth-form-label">Meeting link</label>
+                                    <div class="input-group auth-input-group">
+                                        <span class="input-group-text"><i class="material-icons">link</i></span>
+                                        {{ form.meeting_link|attr:'placeholder:https://' }}
+                                    </div>
+                                    {% if form.meeting_link.errors %}<div class="invalid-feedback d-block">{{ form.meeting_link.errors }}</div>{% endif %}
+                                </div>
+                            </div>
+                            <div class="auth-field mt-3 mb-0">
+                                <label for="{{ form.timezone.id_for_label }}" class="auth-form-label">Time zone</label>
+                                <div class="input-group auth-input-group">
+                                    <span class="input-group-text"><i class="material-icons">schedule</i></span>
+                                    {{ form.timezone }}
+                                </div>
+                                {% if form.timezone.errors %}<div class="invalid-feedback d-block">{{ form.timezone.errors }}</div>{% endif %}
+                                <div class="auth-field-help">Start and end times use this time zone.</div>
+                            </div>
+                        </div>
+                        <div id="physicalAddressFields" {% if form.is_virtual.value %}hidden{% endif %}>
+                        <div class="auth-field mt-3">
                             <label for="{{ form.address.id_for_label }}" class="auth-form-label">Street address</label>
                             <div class="input-group auth-input-group">
                                 <span class="input-group-text"><i class="material-icons">place</i></span>
@@ -180,7 +228,7 @@
                             </div>
                             {% if form.address.errors %}<div class="invalid-feedback d-block">{{ form.address.errors }}</div>{% endif %}
                         </div>
-                        <div class="event-editor-grid">
+                        <div class="event-editor-grid event-editor-grid--3">
                             <div class="auth-field mb-0">
                                 <label for="{{ form.city.id_for_label }}" class="auth-form-label">City</label>
                                 <div class="input-group auth-input-group">
@@ -190,13 +238,23 @@
                                 {% if form.city.errors %}<div class="invalid-feedback d-block">{{ form.city.errors }}</div>{% endif %}
                             </div>
                             <div class="auth-field mb-0">
-                                <label for="{{ form.state.id_for_label }}" class="auth-form-label">State</label>
+                                <label for="{{ form.state.id_for_label }}" class="auth-form-label">State / province</label>
                                 <div class="input-group auth-input-group">
                                     <span class="input-group-text"><i class="material-icons">map</i></span>
-                                    {{ form.state|add_class:'form-select' }}
+                                    {{ form.state|attr:'placeholder:If applicable' }}
                                 </div>
                                 {% if form.state.errors %}<div class="invalid-feedback d-block">{{ form.state.errors }}</div>{% endif %}
                             </div>
+                            <div class="auth-field mb-0">
+                                <label for="{{ form.country.id_for_label }}" class="auth-form-label">Country</label>
+                                <div class="input-group auth-input-group">
+                                    <span class="input-group-text"><i class="material-icons">public</i></span>
+                                    {{ form.country|attr:'placeholder:Country' }}
+                                </div>
+                                {% if form.country.errors %}<div class="invalid-feedback d-block">{{ form.country.errors }}</div>{% endif %}
+                            </div>
+                        </div>
+                        <div class="auth-field-help mt-2">Turned off for virtual events, including the map.</div>
                         </div>
                     </div>
                 </div>
@@ -298,14 +356,15 @@
 {{ block.super }}
 {{ form.media }}
 <script src="https://cdn.jsdelivr.net/npm/tinymce@7.9.1/tinymce.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="{% static 'event-location-fill.js' %}?v=20261013c"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const TOTAL_STEPS = 6;
         const STEP_TITLES = ['Basics', 'Schedule', 'Location', 'Accessibility', 'Questions', 'Agreements'];
         const FIELD_STEPS = {
             title: 1, group: 1, description: 1,
-            date: 2, end_date: 2, start_time: 2, end_time: 2, age_restriction: 2, capacity: 2, waitlist_enabled: 2, attendee_list_public: 2,
-            address: 3, city: 3, state: 3,
+            date: 2, end_date: 2, rsvp_close_date: 2, start_time: 2, end_time: 2, age_restriction: 2, capacity: 2, waitlist_enabled: 2, attendee_list_public: 2,
+            address: 3, city: 3, state: 3, country: 3, is_virtual: 3, timezone: 3, meeting_place: 3, meeting_link: 3,
             accessibility_details: 4,
             question1_text: 5, question2_text: 5, question3_text: 5,
             eula_agreement: 6, state_agreement: 6,
@@ -354,12 +413,17 @@
                 const capacity = document.getElementById('{{ form.capacity.id_for_label }}');
                 const startDate = document.getElementById('{{ form.date.id_for_label }}');
                 const endDate = document.getElementById('{{ form.end_date.id_for_label }}');
+                const closeDate = document.getElementById('{{ form.rsvp_close_date.id_for_label }}');
                 if (waitlist && waitlist.checked && capacity && !capacity.value.trim()) {
                     capacity.classList.add('is-invalid');
                     valid = false;
                 }
                 if (startDate && endDate && endDate.value && startDate.value && endDate.value < startDate.value) {
                     endDate.classList.add('is-invalid');
+                    valid = false;
+                }
+                if (startDate && closeDate && closeDate.value && startDate.value && closeDate.value > startDate.value) {
+                    closeDate.classList.add('is-invalid');
                     valid = false;
                 }
             }
@@ -371,7 +435,23 @@
             return valid;
         }
 
+        function closeTimePickers() {
+            ["{{ form.start_time.id_for_label }}", "{{ form.end_time.id_for_label }}"].forEach(function (id) {
+                const input = document.getElementById(id);
+                if (input && input._flatpickr) input._flatpickr.close();
+            });
+        }
+
+        function dockTimePicker(instance) {
+            const calendar = instance && instance.calendarContainer;
+            if (!calendar) return;
+            calendar.style.top = '';
+            calendar.style.left = '';
+            calendar.style.right = '';
+        }
+
         function goToStep(stepNum) {
+            closeTimePickers();
             currentStep = Math.max(1, Math.min(TOTAL_STEPS, stepNum));
             steps.forEach(step => {
                 step.classList.toggle('active', parseInt(step.dataset.step, 10) === currentStep);
@@ -436,200 +516,6 @@
         goToStep(1);
         {% endif %}
 
-        const addressInput = document.getElementById('{{ form.address.id_for_label }}');
-        const stateInput = document.getElementById('{{ form.state.id_for_label }}');
-        const cityInput = document.getElementById('{{ form.city.id_for_label }}');
-        let searchTimeout;
-        let lastRequestTime = 0;
-        const MIN_REQUEST_INTERVAL = 1000;
-        let userLocation = null;
-
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    userLocation = { lat: position.coords.latitude, lon: position.coords.longitude };
-                },
-                (error) => console.error('Error getting location:', error)
-            );
-        }
-
-        if (addressInput) {
-            const autocompleteContainer = document.createElement('div');
-            autocompleteContainer.className = 'autocomplete-container';
-            autocompleteContainer.style.cssText = 'position:absolute;width:100%;max-height:200px;overflow-y:auto;background:white;border:1px solid #ddd;border-radius:4px;box-shadow:0 2px 4px rgba(0,0,0,0.1);z-index:1000;display:none;margin-top:4px;top:100%;';
-            addressInput.parentElement.style.position = 'relative';
-            addressInput.parentElement.appendChild(autocompleteContainer);
-
-            addressInput.addEventListener('input', function (e) {
-                e.preventDefault();
-                clearTimeout(searchTimeout);
-                const query = this.value;
-                if (query.length < 3) {
-                    autocompleteContainer.style.display = 'none';
-                    return;
-                }
-                searchTimeout = setTimeout(() => {
-                    const now = Date.now();
-                    const timeSinceLastRequest = now - lastRequestTime;
-                    if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
-                        setTimeout(() => performSearch(query), MIN_REQUEST_INTERVAL - timeSinceLastRequest);
-                    } else {
-                        performSearch(query);
-                    }
-                }, 300);
-            });
-
-            addressInput.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') e.preventDefault();
-                const suggestions = autocompleteContainer.getElementsByClassName('autocomplete-suggestion');
-                const activeSuggestion = autocompleteContainer.querySelector('.autocomplete-suggestion.active');
-                let index = Array.from(suggestions).indexOf(activeSuggestion);
-                switch (e.key) {
-                    case 'ArrowDown':
-                        e.preventDefault();
-                        if (index < suggestions.length - 1) {
-                            if (activeSuggestion) activeSuggestion.classList.remove('active');
-                            suggestions[index + 1].classList.add('active');
-                            suggestions[index + 1].scrollIntoView({ block: 'nearest' });
-                        }
-                        break;
-                    case 'ArrowUp':
-                        e.preventDefault();
-                        if (index > 0) {
-                            if (activeSuggestion) activeSuggestion.classList.remove('active');
-                            suggestions[index - 1].classList.add('active');
-                            suggestions[index - 1].scrollIntoView({ block: 'nearest' });
-                        }
-                        break;
-                    case 'Enter':
-                        e.preventDefault();
-                        if (activeSuggestion) activeSuggestion.click();
-                        break;
-                    case 'Escape':
-                        e.preventDefault();
-                        autocompleteContainer.style.display = 'none';
-                        break;
-                }
-            });
-
-            function performSearch(query) {
-                lastRequestTime = Date.now();
-                const existingCity = cityInput.value.trim();
-                const existingState = stateInput.value.trim();
-                let searchQuery = query;
-                if (existingCity && existingState) searchQuery = `${query} ${existingCity} ${existingState}`;
-                let searchUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&countrycodes=us&addressdetails=1&limit=10`;
-                if (userLocation) searchUrl += `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius=50000`;
-                fetch(searchUrl, {
-                    headers: { 'Accept': 'application/json', 'User-Agent': 'FURsvp/1.0', 'Referer': window.location.origin }
-                })
-                .then(response => {
-                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-                    return response.json();
-                })
-                .then(data => {
-                    if (!data || data.length === 0) {
-                        autocompleteContainer.style.display = 'none';
-                        return;
-                    }
-                    autocompleteContainer.innerHTML = '';
-                    data.forEach(result => {
-                        const address = result.address;
-                        let streetAddress = '';
-                        let fullAddress = '';
-                        if (address.road) {
-                            streetAddress = address.road;
-                            fullAddress = address.road;
-                            if (address.house_number) {
-                                streetAddress = address.house_number + ' ' + streetAddress;
-                                fullAddress = address.house_number + ' ' + fullAddress;
-                            }
-                            if (address.city || address.town || address.village) fullAddress += ', ' + (address.city || address.town || address.village);
-                            if (address.state) fullAddress += ', ' + address.state;
-                        }
-                        if (streetAddress) {
-                            const suggestion = document.createElement('div');
-                            suggestion.className = 'autocomplete-suggestion';
-                            suggestion.style.cssText = 'padding:8px 12px;cursor:pointer;border-bottom:1px solid #eee;';
-                            suggestion.textContent = fullAddress;
-                            suggestion.addEventListener('click', () => {
-                                addressInput.value = streetAddress;
-                                if (address.state) stateInput.value = address.state;
-                                if (address.city || address.town || address.village) {
-                                    cityInput.value = address.city || address.town || address.village;
-                                }
-                                autocompleteContainer.style.display = 'none';
-                            });
-                            suggestion.addEventListener('mouseover', () => {
-                                Array.from(autocompleteContainer.getElementsByClassName('autocomplete-suggestion')).forEach(s => s.classList.remove('active'));
-                                suggestion.classList.add('active');
-                                suggestion.style.backgroundColor = '#f5f5f5';
-                            });
-                            suggestion.addEventListener('mouseout', () => { suggestion.style.backgroundColor = 'white'; });
-                            autocompleteContainer.appendChild(suggestion);
-                        }
-                    });
-                    const firstSuggestion = autocompleteContainer.querySelector('.autocomplete-suggestion');
-                    if (firstSuggestion) firstSuggestion.classList.add('active');
-                    autocompleteContainer.style.display = 'block';
-                })
-                .catch(error => {
-                    console.error('Error fetching address:', error);
-                    autocompleteContainer.style.display = 'none';
-                });
-            }
-        }
-
-        const locationButton = document.getElementById('locationButton');
-        if (locationButton && addressInput) {
-            locationButton.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (!navigator.geolocation) {
-                    alert('Geolocation is not supported by your browser');
-                    return;
-                }
-                locationButton.disabled = true;
-                locationButton.innerHTML = '<i class="material-icons">hourglass_empty</i>';
-                navigator.geolocation.getCurrentPosition(
-                    async (position) => {
-                        try {
-                            const response = await fetch(
-                                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.coords.latitude}&lon=${position.coords.longitude}&addressdetails=1&zoom=10`,
-                                { method: 'GET', headers: { 'Accept': 'application/json', 'User-Agent': 'FURsvp/1.0', 'Referer': window.location.origin } }
-                            );
-                            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-                            const data = await response.json();
-                            if (data && data.address) {
-                                if (data.address.city || data.address.town || data.address.village) {
-                                    cityInput.value = data.address.city || data.address.town || data.address.village;
-                                }
-                                if (data.address.state) {
-                                    for (let i = 0; i < stateInput.options.length; i++) {
-                                        if (stateInput.options[i].text === data.address.state) {
-                                            stateInput.selectedIndex = i;
-                                            stateInput.dispatchEvent(new Event('change'));
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (error) {
-                            console.error('Error fetching nearby cities:', error);
-                            alert('Error getting location. Please try again.');
-                        } finally {
-                            locationButton.disabled = false;
-                            locationButton.innerHTML = '<i class="material-icons">my_location</i>';
-                        }
-                    },
-                    (error) => {
-                        console.error('Geolocation error:', error);
-                        alert('Error getting your location. Please make sure location services are enabled.');
-                        locationButton.disabled = false;
-                        locationButton.innerHTML = '<i class="material-icons">my_location</i>';
-                    }
-                );
-            });
-        }
 
         function initTinyMCE() {
             const isDark = document.body.classList.contains('dark-mode');
@@ -699,9 +585,34 @@
                         endDatePicker.clear();
                     }
                 }
+                if (rsvpCloseDatePicker) {
+                    rsvpCloseDatePicker.set('maxDate', dateStr || null);
+                    const closeVal = document.getElementById("{{ form.rsvp_close_date.id_for_label }}").value;
+                    if (closeVal && dateStr && closeVal > dateStr) {
+                        rsvpCloseDatePicker.clear();
+                    }
+                }
                 updateEndTimeConstraints();
             }
         });
+
+        const rsvpCloseDatePicker = flatpickr("#{{ form.rsvp_close_date.id_for_label }}", {
+            dateFormat: "Y-m-d",
+            minDate: "today",
+            disableMobile: "true",
+            theme: "light",
+            allowInput: true,
+            altInput: true,
+            altFormat: "F j, Y",
+            altInputClass: "form-control",
+            onChange: function (selectedDates, dateStr) {
+                document.getElementById("{{ form.rsvp_close_date.id_for_label }}").value = dateStr;
+            }
+        });
+        const initialStartDate = document.getElementById("{{ form.date.id_for_label }}").value;
+        if (initialStartDate) {
+            rsvpCloseDatePicker.set('maxDate', initialStartDate);
+        }
 
         const endDatePicker = flatpickr("#{{ form.end_date.id_for_label }}", {
             dateFormat: "Y-m-d",
@@ -755,6 +666,8 @@
             disableMobile: "true",
             theme: "light",
             allowInput: true,
+            static: true,
+            position: dockTimePicker,
             altInput: true,
             altFormat: "h:i K",
             altInputClass: "form-control",
@@ -772,6 +685,8 @@
             disableMobile: "true",
             theme: "light",
             allowInput: true,
+            static: true,
+            position: dockTimePicker,
             altInput: true,
             altFormat: "h:i K",
             altInputClass: "form-control",

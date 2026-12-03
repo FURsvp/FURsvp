@@ -4,6 +4,9 @@ from .views import manage_group_leadership, telegram_bot_webhook, rsvp_telegram,
 
 urlpatterns = [
     path('', views.home, name='home'),
+    path('embed.png', views.site_embed_image, name='site_embed_image'),
+    path('event/<int:event_id>/embed.png', views.event_embed_image, name='event_embed_image'),
+    path('group/<int:group_id>/embed.png', views.group_embed_image, name='group_embed_image'),
     path('calendar/', views.event_calendar, name='event_calendar'),
     path('event/<int:event_id>/', views.event_detail, name='event_detail'),
     path('event/<int:event_id>/edit/', views.edit_event, name='edit_event'),

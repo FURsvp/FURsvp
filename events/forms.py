@@ -3,6 +3,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 from datetime import datetime
 from events.models import Event, Group, RSVP
+from events.timezones import DEFAULT_EVENT_TIMEZONE, VIRTUAL_TIMEZONE_CHOICES, VIRTUAL_TIMEZONE_IDS
 from users.models import Profile, GroupDelegation, GroupRole
 from tinymce.widgets import TinyMCE
 from django.core.validators import URLValidator
@@ -18,33 +19,10 @@ class EventForm(forms.ModelForm):
         ('adult', '18+ (Adult)'),
         ('mature', '21+ (Mature)'),
     ]
-    US_STATE_CHOICES = [
-        ('', 'Select State'),
-        ('Alabama', 'Alabama'), ('Alaska', 'Alaska'), ('Arizona', 'Arizona'), ('Arkansas', 'Arkansas'),
-        ('California', 'California'), ('Colorado', 'Colorado'), ('Connecticut', 'Connecticut'), ('Delaware', 'Delaware'),
-        ('Florida', 'Florida'), ('Georgia', 'Georgia'), ('Hawaii', 'Hawaii'), ('Idaho', 'Idaho'),
-        ('Illinois', 'Illinois'), ('Indiana', 'Indiana'), ('Iowa', 'Iowa'), ('Kansas', 'Kansas'),
-        ('Kentucky', 'Kentucky'), ('Louisiana', 'Louisiana'), ('Maine', 'Maine'), ('Maryland', 'Maryland'),
-        ('Massachusetts', 'Massachusetts'), ('Michigan', 'Michigan'), ('Minnesota', 'Minnesota'), ('Mississippi', 'Mississippi'),
-        ('Missouri', 'Missouri'), ('Montana', 'Montana'), ('Nebraska', 'Nebraska'), ('Nevada', 'Nevada'),
-        ('New Hampshire', 'New Hampshire'), ('New Jersey', 'New Jersey'), ('New Mexico', 'New Mexico'),
-        ('New York', 'New York'), ('North Carolina', 'North Carolina'), ('North Dakota', 'North Dakota'),
-        ('Ohio', 'Ohio'), ('Oklahoma', 'Oklahoma'), ('Oregon', 'Oregon'), ('Pennsylvania', 'Pennsylvania'),
-        ('Rhode Island', 'Rhode Island'), ('South Carolina', 'South Carolina'), ('South Dakota', 'South Dakota'),
-        ('Tennessee', 'Tennessee'), ('Texas', 'Texas'), ('Utah', 'Utah'), ('Vermont', 'Vermont'),
-        ('Virginia', 'Virginia'), ('Washington', 'Washington'), ('West Virginia', 'West Virginia'),
-        ('Wisconsin', 'Wisconsin'), ('Wyoming', 'Wyoming'),
-    ]
     age_restriction = forms.ChoiceField(
         choices=AGE_CHOICES,
         required=True,
         label='Age Restriction',
-        widget=forms.Select(attrs={'class': 'form-select'})
-    )
-    state = forms.ChoiceField(
-        choices=US_STATE_CHOICES,
-        required=False,
-        label='State',
         widget=forms.Select(attrs={'class': 'form-select'})
     )
     description = forms.CharField(widget=TinyMCE(attrs={'cols': 80, 'rows': 30}))
@@ -77,6 +55,12 @@ class EventForm(forms.ModelForm):
         widget=forms.DateInput(attrs={'type': 'text', 'class': 'form-control'}),
         input_formats=['%Y-%m-%d', '%m/%d/%Y', '%m/%d/%y'],
     )
+    rsvp_close_date = forms.DateField(
+        required=False,
+        label='RSVP close date',
+        widget=forms.DateInput(attrs={'type': 'text', 'class': 'form-control'}),
+        input_formats=['%Y-%m-%d', '%m/%d/%Y', '%m/%d/%y'],
+    )
     start_time = forms.TimeField(
         required=True,
         widget=forms.TimeInput(attrs={'type': 'text', 'class': 'form-control'}),
@@ -88,6 +72,12 @@ class EventForm(forms.ModelForm):
         widget=forms.TimeInput(attrs={'type': 'text', 'class': 'form-control'}),
         input_formats=['%H:%M', '%H:%M:%S', '%I:%M %p', '%I:%M%p'],
     )
+    timezone = forms.ChoiceField(
+        required=False,
+        label='Time zone',
+        choices=VIRTUAL_TIMEZONE_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
     accessibility_details = forms.CharField(
         required=False,
         label='Accessibility Details',
@@ -97,8 +87,9 @@ class EventForm(forms.ModelForm):
     class Meta:
         model = Event
         fields = [
-            'title', 'group', 'date', 'end_date', 'start_time', 'end_time',
-            'address', 'city', 'state', 'age_restriction', 'description',
+            'title', 'group', 'date', 'end_date', 'rsvp_close_date', 'start_time', 'end_time',
+            'address', 'city', 'state', 'country', 'is_virtual', 'timezone', 'meeting_place', 'meeting_link',
+            'age_restriction', 'description',
             'capacity', 'waitlist_enabled', 'attendee_list_public', 'enable_rsvp_questions',
             'question1_text', 'question2_text', 'question3_text',
             'accessibility_details',
@@ -108,6 +99,23 @@ class EventForm(forms.ModelForm):
             'group': forms.Select(attrs={'class': 'form-select', 'placeholder': 'Select Group'}),
             'address': forms.TextInput(attrs={'class': 'form-control'}),
             'city': forms.TextInput(attrs={'class': 'form-control'}),
+            'state': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'If applicable',
+            }),
+            'country': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Country',
+            }),
+            'is_virtual': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'meeting_place': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'Zoom, Discord, Google Meet',
+            }),
+            'meeting_link': forms.URLInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'https://',
+            }),
             'description': forms.Textarea(attrs={'class': 'form-control'}),
             'waitlist_enabled': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'attendee_list_public': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
@@ -128,10 +136,18 @@ class EventForm(forms.ModelForm):
                 self.initial['date'] = instance.date.isoformat()
             if instance.end_date and instance.end_date != instance.date:
                 self.initial['end_date'] = instance.end_date.isoformat()
+            if instance.rsvp_close_date:
+                self.initial['rsvp_close_date'] = instance.rsvp_close_date.isoformat()
             if instance.start_time:
                 self.initial['start_time'] = instance.start_time.strftime('%H:%M')
             if instance.end_time:
                 self.initial['end_time'] = instance.end_time.strftime('%H:%M')
+
+        if not self.is_bound:
+            chosen = (getattr(instance, 'timezone', None) or '').strip() if instance else ''
+            if chosen not in VIRTUAL_TIMEZONE_IDS:
+                chosen = DEFAULT_EVENT_TIMEZONE
+            self.initial['timezone'] = chosen
 
         if instance:
             self.fields['eula_agreement'].required = False
@@ -185,6 +201,7 @@ class EventForm(forms.ModelForm):
         capacity = cleaned_data.get('capacity')
         start_date = cleaned_data.get('date')
         end_date = cleaned_data.get('end_date')
+        rsvp_close_date = cleaned_data.get('rsvp_close_date')
 
         if waitlist_enabled and not capacity:
             self.add_error('waitlist_enabled', 'Capacity must be set when waitlist is enabled.')
@@ -192,6 +209,9 @@ class EventForm(forms.ModelForm):
 
         if start_date and end_date and end_date < start_date:
             self.add_error('end_date', 'End date cannot be before the start date.')
+
+        if start_date and rsvp_close_date and rsvp_close_date > start_date:
+            self.add_error('rsvp_close_date', 'RSVP close date cannot be after the event start date.')
 
         if start_date and end_date and end_date == start_date:
             cleaned_data['end_date'] = None
@@ -204,6 +224,23 @@ class EventForm(forms.ModelForm):
             end_dt = datetime.combine(effective_end_date, end_time)
             if end_dt <= start_dt:
                 self.add_error('end_time', 'End time must be after start time.')
+
+        if cleaned_data.get('is_virtual'):
+            cleaned_data['address'] = ''
+            cleaned_data['city'] = ''
+            cleaned_data['state'] = ''
+            cleaned_data['country'] = ''
+            tz_name = (cleaned_data.get('timezone') or '').strip()
+            if tz_name not in VIRTUAL_TIMEZONE_IDS:
+                tz_name = DEFAULT_EVENT_TIMEZONE
+            cleaned_data['timezone'] = tz_name
+        else:
+            cleaned_data.pop('timezone', None)
+            self._errors.pop('timezone', None)
+            self._errors.pop('meeting_link', None)
+            self._errors.pop('meeting_place', None)
+            cleaned_data['meeting_place'] = ''
+            cleaned_data['meeting_link'] = None
 
         return cleaned_data
 
@@ -285,8 +322,11 @@ class RSVPForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         status = cleaned_data.get('status')
-        if self.event and self.event.rsvps_locked:
-            raise forms.ValidationError('RSVPs are locked because this event has started.')
+        if getattr(self.instance, 'pk', None):
+            raise forms.ValidationError('You have already RSVPed to this event.')
+        if self.event and self.event.signups_closed:
+            from events.utils import rsvp_signup_block_message
+            raise forms.ValidationError(rsvp_signup_block_message(self.event))
         # Enforce capacity: prevent selecting 'confirmed' when capacity is reached
         if self.event and status == 'confirmed' and self.event.capacity is not None:
             # Count confirmed RSVPs excluding the current instance (if updating)
@@ -297,9 +337,15 @@ class RSVPForm(forms.ModelForm):
                 confirmed_count_qs = confirmed_count_qs.exclude(pk=exclude_pk)
             confirmed_count = confirmed_count_qs.count()
             if confirmed_count >= self.event.capacity and self.event.waitlist_enabled:
-                self.add_error('status', 'This event is currently full. If you’d like to be notified if a spot opens up, please join the waitlist`.')
-            elif self.event.capacity is not None and confirmed_count >= self.event.capacity:
-                self.add_error('status', 'This event is currently full. Please check back later to see if a spot opens up.')
+                self.add_error(
+                    'status',
+                    'Your RSVP was not entered. This event is full. Join the waitlist if you want to be notified when a spot opens.',
+                )
+            elif confirmed_count >= self.event.capacity:
+                self.add_error(
+                    'status',
+                    'Your RSVP was not entered. This event is full. Check back later if a spot opens up.',
+                )
         return cleaned_data
 
     class Meta:
