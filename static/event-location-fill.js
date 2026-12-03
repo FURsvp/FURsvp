@@ -47,23 +47,21 @@
         return STATE_BY_ABBR[trimmed.toUpperCase()] || trimmed;
     }
 
-    function setState(select, value) {
-        if (!select || !value) return false;
-        var wanted = stateName(value).toLowerCase();
-        for (var i = 0; i < select.options.length; i++) {
-            var option = select.options[i];
-            var optionValue = (option.value || '').trim().toLowerCase();
-            var optionText = (option.text || '').trim().toLowerCase();
-            if (optionValue === wanted || optionText === wanted) {
-                select.selectedIndex = i;
-                select.dispatchEvent(new Event('change', { bubbles: true }));
-                return true;
-            }
-        }
-        return false;
+    function setField(input, value) {
+        if (!input || !value) return false;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
     }
 
-    function applyPlace(props, addressEl, cityEl, stateEl) {
+    function countryName(props) {
+        if (props.country) return props.country;
+        if (props.countrycode === 'US') return 'United States';
+        return '';
+    }
+
+    function applyPlace(props, addressEl, cityEl, stateEl, countryEl) {
         var street = streetOf(props);
         var city = cityOf(props);
         var filled = false;
@@ -71,13 +69,9 @@
             addressEl.value = street;
             filled = true;
         }
-        if (cityEl && city) {
-            cityEl.value = city;
-            filled = true;
-        }
-        if (setState(stateEl, props.state)) {
-            filled = true;
-        }
+        if (setField(cityEl, city)) filled = true;
+        if (setField(stateEl, stateName(props.state))) filled = true;
+        if (setField(countryEl, countryName(props))) filled = true;
         return filled;
     }
 
@@ -122,7 +116,6 @@
                 var fallback = null;
                 features.forEach(function (feature) {
                     var props = feature.properties || {};
-                    if (props.countrycode !== 'US') return;
                     if (!fallback) fallback = props;
                     if (!streetMatch && props.street) streetMatch = props;
                 });
@@ -139,10 +132,12 @@
         if (street) parts.push(street);
         if (city) parts.push(city);
         if (props.state) parts.push(stateName(props.state));
+        var country = countryName(props);
+        if (country) parts.push(country);
         return parts.join(', ');
     }
 
-    function bindUseLocation(button, addressEl, cityEl, stateEl) {
+    function bindUseLocation(button, addressEl, cityEl, stateEl, countryEl) {
         if (!button || button.dataset.locationBound) return;
         button.dataset.locationBound = '1';
         var idleHtml = button.innerHTML;
@@ -164,7 +159,7 @@
                     return reverseLookup(coords.lat, coords.lon);
                 })
                 .then(function (props) {
-                    if (!applyPlace(props, addressEl, cityEl, stateEl)) {
+                    if (!applyPlace(props, addressEl, cityEl, stateEl, countryEl)) {
                         throw new Error('empty');
                     }
                 })
@@ -183,7 +178,7 @@
         });
     }
 
-    function bindAutocomplete(addressEl, cityEl, stateEl) {
+    function bindAutocomplete(addressEl, cityEl, stateEl, countryEl) {
         if (!addressEl || addressEl.dataset.locationAutocomplete) return;
         addressEl.dataset.locationAutocomplete = '1';
 
@@ -245,12 +240,12 @@
             items[next].scrollIntoView({ block: 'nearest' });
         }
 
-        function lookupCityCenter(city, state) {
-            var key = (city + '|' + state).toLowerCase();
+        function lookupCityCenter(city, state, country) {
+            var key = (city + '|' + state + '|' + country).toLowerCase();
             if (Object.prototype.hasOwnProperty.call(cityCenters, key)) {
                 return Promise.resolve(cityCenters[key]);
             }
-            var url = PHOTON + '/api/?q=' + encodeURIComponent((city + ' ' + state).trim()) +
+            var url = PHOTON + '/api/?q=' + encodeURIComponent((city + ' ' + state + ' ' + country).trim()) +
                 '&limit=5&lang=en';
             return fetch(url, { headers: { Accept: 'application/json' } })
                 .then(function (response) {
@@ -264,8 +259,10 @@
                         if (match) return;
                         var props = feature.properties || {};
                         var name = (props.name || props.city || '').toLowerCase();
-                        var sameState = !state || (props.state || '').toLowerCase() === state.toLowerCase();
-                        if (name === city.toLowerCase() && sameState && feature.geometry) {
+                        var sameState = !state || (props.state || '').toLowerCase() === state.toLowerCase() ||
+                            stateName(props.state).toLowerCase() === state.toLowerCase();
+                        var sameCountry = !country || (props.country || '').toLowerCase() === country.toLowerCase();
+                        if (name === city.toLowerCase() && sameState && sameCountry && feature.geometry) {
                             match = feature;
                         }
                     });
@@ -286,8 +283,9 @@
             var controller = activeController;
             var city = cityEl && cityEl.value ? cityEl.value.trim() : '';
             var state = stateEl && stateEl.value ? stateEl.value.trim() : '';
+            var country = countryEl && countryEl.value ? countryEl.value.trim() : '';
             var typedStreet = query.replace(/^\d+\s*/, '').split(',')[0].trim();
-            var centerPromise = city ? lookupCityCenter(city, state) : Promise.resolve(userLocation);
+            var centerPromise = city ? lookupCityCenter(city, state, country) : Promise.resolve(userLocation);
 
             centerPromise.then(function (center) {
                 if (addressEl.value.trim() !== query) return null;
@@ -318,7 +316,7 @@
                     var typedStreet = query.replace(/^\d+\s*/, '').split(',')[0].trim().toLowerCase();
                     var features = ((data && data.features) || []).filter(function (feature) {
                         var props = feature.properties || {};
-                        return props.countrycode === 'US' && streetOf(props);
+                        return streetOf(props);
                     });
                     features.sort(function (a, b) {
                         function rank(feature) {
@@ -365,7 +363,7 @@
                         item.textContent = suggestionLabel(props);
                         item.addEventListener('mousedown', function (event) {
                             event.preventDefault();
-                            applyPlace(props, addressEl, cityEl, stateEl);
+                            applyPlace(props, addressEl, cityEl, stateEl, countryEl);
                             hide();
                         });
                         container.appendChild(item);
@@ -426,15 +424,48 @@
         });
     }
 
+    function setDisabled(root, disabled) {
+        if (!root) return;
+        root.querySelectorAll('input, textarea, select, button').forEach(function (field) {
+            field.disabled = disabled;
+        });
+    }
+
+    function bindVirtualToggle() {
+        var toggle = document.getElementById('id_is_virtual');
+        var panel = document.getElementById('virtualMeetingFields');
+        var addressBlock = document.getElementById('physicalAddressFields');
+        if (!toggle || toggle.dataset.virtualBound) return;
+        if (!panel && !addressBlock) return;
+        toggle.dataset.virtualBound = '1';
+
+        function sync() {
+            var on = toggle.checked;
+            if (panel) {
+                panel.hidden = !on;
+                setDisabled(panel, !on);
+            }
+            if (addressBlock) {
+                addressBlock.hidden = on;
+                setDisabled(addressBlock, on);
+            }
+        }
+
+        toggle.addEventListener('change', sync);
+        sync();
+    }
+
     function init() {
+        bindVirtualToggle();
         var addressEl = document.getElementById('id_address');
         var cityEl = document.getElementById('id_city');
         var stateEl = document.getElementById('id_state');
+        var countryEl = document.getElementById('id_country');
         if (!addressEl) return;
 
-        bindAutocomplete(addressEl, cityEl, stateEl);
+        bindAutocomplete(addressEl, cityEl, stateEl, countryEl);
         ['locationButton', 'useLocationBtn'].forEach(function (id) {
-            bindUseLocation(document.getElementById(id), addressEl, cityEl, stateEl);
+            bindUseLocation(document.getElementById(id), addressEl, cityEl, stateEl, countryEl);
         });
     }
 

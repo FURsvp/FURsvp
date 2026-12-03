@@ -5,6 +5,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="{{ embed_description }}">
+    <meta name="theme-color" content="#2a3faa">
+    <meta property="og:site_name" content="FURsvp">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ embed_title }}">
+    <meta property="og:description" content="{{ embed_description }}">
+    <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ embed_image_path }}">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ embed_title }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ embed_title }}">
+    <meta name="twitter:description" content="{{ embed_description }}">
+    <meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{{ embed_image_path }}">
     <script>
         (function () {
             var stored = localStorage.getItem('fursvpDarkMode');
@@ -23,7 +39,7 @@
     <!-- Material Design Icons -->
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <!-- Custom CSS -->
-    <link href="{% static 'fursvp.css' %}?v=20261005e" rel="stylesheet">
+    <link href="{% static 'fursvp.css' %}?v=20261013c" rel="stylesheet">
     <link href="{% static 'fursvp-pages.css' %}?v=20261005v" rel="stylesheet">
     {% block extra_css %}{% endblock %}
     <!-- TomSelect CSS -->

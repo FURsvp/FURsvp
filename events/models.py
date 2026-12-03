@@ -74,8 +74,27 @@ class Event(models.Model):
     end_time = models.TimeField(null=True, blank=True, default=time(0, 0, 0))
     description = models.TextField(blank=True)
     address = models.CharField(max_length=255, blank=True, null=True)
-    city = models.CharField(max_length=50, blank=True, null=True)
-    state = models.CharField(max_length=50, blank=True, null=True)
+    city = models.CharField(max_length=100, blank=True, null=True)
+    state = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        help_text='State, province, or region, when the country has one.',
+    )
+    country = models.CharField(max_length=100, blank=True, null=True)
+    is_virtual = models.BooleanField(default=False, help_text='This event has an online meeting.')
+    meeting_place = models.CharField(
+        max_length=200,
+        blank=True,
+        default='',
+        help_text='Where the online meeting is held, such as Zoom or a Discord channel.',
+    )
+    meeting_link = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text='Link attendees use to join the online meeting.',
+    )
     organizer = models.ForeignKey(User, on_delete=models.CASCADE)
     STATUS_CHOICES = [
         ('active', 'Active'),
@@ -230,7 +249,7 @@ class Event(models.Model):
         self.ends_at = ends_at
 
     def get_event_timezone_name(self):
-        return self.timezone or timezone_name_for_location(self.state, self.city)
+        return self.timezone or timezone_name_for_location(self.state, self.city, self.country)
 
     def get_event_tz(self):
         return get_zone(self.get_event_timezone_name())

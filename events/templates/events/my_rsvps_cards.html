@@ -27,10 +27,10 @@
                     <i class="material-icons">calendar_today</i>
                     {{ event.date|date:"M j, Y" }}{% if event.start_time %} · {{ event.start_time|time:"g:i A" }}{% endif %}
                 </span>
-                {% if event.city %}
+                {% if event|event_place %}
                 <span>
                     <i class="material-icons">location_on</i>
-                    {{ event.city }}{% if event.state %}, <abbr title="{{ event.state }}">{{ event.state|state_abbr }}</abbr>{% endif %}
+                    {{ event|event_place }}
                 </span>
                 {% endif %}
             </div>

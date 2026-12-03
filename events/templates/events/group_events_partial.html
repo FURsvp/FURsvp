@@ -29,8 +29,8 @@
             <h3 class="group-event-card-title">{{ event.title }}</h3>
             <div class="group-event-card-meta">
                 <span><i class="material-icons">calendar_today</i>{{ event.date|date:"M j, Y" }}{% if event.start_time %} · {{ event.start_time|time:"g:i A" }}{% endif %}</span>
-                {% if event.city %}
-                <span><i class="material-icons">location_on</i>{{ event.city }}{% if event.state %}, <abbr title="{{ event.state }}">{{ event.state|state_abbr }}</abbr>{% endif %}</span>
+                {% if event|event_place %}
+                <span><i class="material-icons">location_on</i>{{ event|event_place }}</span>
                 {% endif %}
             </div>
             <div class="group-event-card-badges">
@@ -86,8 +86,8 @@
                 <h3 class="group-event-list-title">{{ event.title }}</h3>
                 <div class="group-event-card-meta group-event-card-meta--list">
                     <span><i class="material-icons">calendar_today</i>{{ event.date|date:"M j, Y" }}{% if event.start_time %} · {{ event.start_time|time:"g:i A" }}{% endif %}</span>
-                    {% if event.city %}
-                    <span><i class="material-icons">location_on</i>{{ event.city }}{% if event.state %}, <abbr title="{{ event.state }}">{{ event.state|state_abbr }}</abbr>{% endif %}</span>
+                    {% if event|event_place %}
+                    <span><i class="material-icons">location_on</i>{{ event|event_place }}</span>
                     {% endif %}
                 </div>
             </div>

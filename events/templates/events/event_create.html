@@ -90,7 +90,7 @@
                 <div class="event-wizard-step" data-step="2" data-step-title="Schedule">
                     <div class="event-wizard-step-header">
                         <h2 class="event-wizard-step-heading">Date &amp; time</h2>
-                        <p class="event-wizard-step-desc">When does your event start and end? Times use the local timezone for the event location (set on the next step).</p>
+                        <p class="event-wizard-step-desc">When does your event start and end? In-person times use the location on the next step. Virtual events use the time zone you select there.</p>
                     </div>
                     <div class="event-editor-panel">
                         <div class="event-editor-grid event-editor-grid--4">
@@ -178,10 +178,46 @@
                 <div class="event-wizard-step" data-step="3" data-step-title="Location">
                     <div class="event-wizard-step-header">
                         <h2 class="event-wizard-step-heading">Location</h2>
-                        <p class="event-wizard-step-desc">Where will your event take place? The state sets the event timezone used for start/end times. All fields are optional for online or TBA events.</p>
+                        <p class="event-wizard-step-desc">Where will your event take place? City, state or province, and country set the time zone. A virtual event turns those fields off and lets you pick a time zone instead.</p>
                     </div>
                     <div class="event-editor-panel">
-                        <div class="auth-field">
+                        <div class="event-editor-perms">
+                            <label class="event-editor-perm">
+                                {{ form.is_virtual }}
+                                <span>Virtual event</span>
+                            </label>
+                        </div>
+                        <div id="virtualMeetingFields" class="mt-3" {% if not form.is_virtual.value %}hidden{% endif %}>
+                            <div class="event-editor-grid">
+                                <div class="auth-field mb-0">
+                                    <label for="{{ form.meeting_place.id_for_label }}" class="auth-form-label">Meeting place</label>
+                                    <div class="input-group auth-input-group">
+                                        <span class="input-group-text"><i class="material-icons">videocam</i></span>
+                                        {{ form.meeting_place|attr:'placeholder:Zoom, Discord, Google Meet' }}
+                                    </div>
+                                    {% if form.meeting_place.errors %}<div class="invalid-feedback d-block">{{ form.meeting_place.errors }}</div>{% endif %}
+                                </div>
+                                <div class="auth-field mb-0">
+                                    <label for="{{ form.meeting_link.id_for_label }}" class="auth-form-label">Meeting link</label>
+                                    <div class="input-group auth-input-group">
+                                        <span class="input-group-text"><i class="material-icons">link</i></span>
+                                        {{ form.meeting_link|attr:'placeholder:https://' }}
+                                    </div>
+                                    {% if form.meeting_link.errors %}<div class="invalid-feedback d-block">{{ form.meeting_link.errors }}</div>{% endif %}
+                                </div>
+                            </div>
+                            <div class="auth-field mt-3 mb-0">
+                                <label for="{{ form.timezone.id_for_label }}" class="auth-form-label">Time zone</label>
+                                <div class="input-group auth-input-group">
+                                    <span class="input-group-text"><i class="material-icons">schedule</i></span>
+                                    {{ form.timezone }}
+                                </div>
+                                {% if form.timezone.errors %}<div class="invalid-feedback d-block">{{ form.timezone.errors }}</div>{% endif %}
+                                <div class="auth-field-help">Start and end times use this time zone.</div>
+                            </div>
+                        </div>
+                        <div id="physicalAddressFields" {% if form.is_virtual.value %}hidden{% endif %}>
+                        <div class="auth-field mt-3">
                             <label for="{{ form.address.id_for_label }}" class="auth-form-label">Street address</label>
                             <div class="input-group auth-input-group">
                                 <span class="input-group-text"><i class="material-icons">place</i></span>
@@ -192,7 +228,7 @@
                             </div>
                             {% if form.address.errors %}<div class="invalid-feedback d-block">{{ form.address.errors }}</div>{% endif %}
                         </div>
-                        <div class="event-editor-grid">
+                        <div class="event-editor-grid event-editor-grid--3">
                             <div class="auth-field mb-0">
                                 <label for="{{ form.city.id_for_label }}" class="auth-form-label">City</label>
                                 <div class="input-group auth-input-group">
@@ -202,13 +238,23 @@
                                 {% if form.city.errors %}<div class="invalid-feedback d-block">{{ form.city.errors }}</div>{% endif %}
                             </div>
                             <div class="auth-field mb-0">
-                                <label for="{{ form.state.id_for_label }}" class="auth-form-label">State</label>
+                                <label for="{{ form.state.id_for_label }}" class="auth-form-label">State / province</label>
                                 <div class="input-group auth-input-group">
                                     <span class="input-group-text"><i class="material-icons">map</i></span>
-                                    {{ form.state|add_class:'form-select' }}
+                                    {{ form.state|attr:'placeholder:If applicable' }}
                                 </div>
                                 {% if form.state.errors %}<div class="invalid-feedback d-block">{{ form.state.errors }}</div>{% endif %}
                             </div>
+                            <div class="auth-field mb-0">
+                                <label for="{{ form.country.id_for_label }}" class="auth-form-label">Country</label>
+                                <div class="input-group auth-input-group">
+                                    <span class="input-group-text"><i class="material-icons">public</i></span>
+                                    {{ form.country|attr:'placeholder:Country' }}
+                                </div>
+                                {% if form.country.errors %}<div class="invalid-feedback d-block">{{ form.country.errors }}</div>{% endif %}
+                            </div>
+                        </div>
+                        <div class="auth-field-help mt-2">Turned off for virtual events, including the map.</div>
                         </div>
                     </div>
                 </div>
@@ -310,7 +356,7 @@
 {{ block.super }}
 {{ form.media }}
 <script src="https://cdn.jsdelivr.net/npm/tinymce@7.9.1/tinymce.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="{% static 'event-location-fill.js' %}?v=20261005v"></script>
+<script src="{% static 'event-location-fill.js' %}?v=20261013c"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const TOTAL_STEPS = 6;
@@ -318,7 +364,7 @@
         const FIELD_STEPS = {
             title: 1, group: 1, description: 1,
             date: 2, end_date: 2, rsvp_close_date: 2, start_time: 2, end_time: 2, age_restriction: 2, capacity: 2, waitlist_enabled: 2, attendee_list_public: 2,
-            address: 3, city: 3, state: 3,
+            address: 3, city: 3, state: 3, country: 3, is_virtual: 3, timezone: 3, meeting_place: 3, meeting_link: 3,
             accessibility_details: 4,
             question1_text: 5, question2_text: 5, question3_text: 5,
             eula_agreement: 6, state_agreement: 6,
@@ -389,7 +435,23 @@
             return valid;
         }
 
+        function closeTimePickers() {
+            ["{{ form.start_time.id_for_label }}", "{{ form.end_time.id_for_label }}"].forEach(function (id) {
+                const input = document.getElementById(id);
+                if (input && input._flatpickr) input._flatpickr.close();
+            });
+        }
+
+        function dockTimePicker(instance) {
+            const calendar = instance && instance.calendarContainer;
+            if (!calendar) return;
+            calendar.style.top = '';
+            calendar.style.left = '';
+            calendar.style.right = '';
+        }
+
         function goToStep(stepNum) {
+            closeTimePickers();
             currentStep = Math.max(1, Math.min(TOTAL_STEPS, stepNum));
             steps.forEach(step => {
                 step.classList.toggle('active', parseInt(step.dataset.step, 10) === currentStep);
@@ -604,6 +666,8 @@
             disableMobile: "true",
             theme: "light",
             allowInput: true,
+            static: true,
+            position: dockTimePicker,
             altInput: true,
             altFormat: "h:i K",
             altInputClass: "form-control",
@@ -621,6 +685,8 @@
             disableMobile: "true",
             theme: "light",
             allowInput: true,
+            static: true,
+            position: dockTimePicker,
             altInput: true,
             altFormat: "h:i K",
             altInputClass: "form-control",

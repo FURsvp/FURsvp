@@ -8,6 +8,7 @@ from users.models import Profile, GroupDelegation, BannedUser, Notification, Gro
 from django.contrib import messages
 from django.db import models, transaction
 from django.http import JsonResponse, HttpResponseForbidden, HttpResponse
+from django.core.cache import cache
 from users.utils import create_notification, user_is_banned_from_event, user_event_ban_message, user_is_banned_from_group
 import feedparser
 from django.views.generic import ListView, DetailView
@@ -19,6 +20,15 @@ from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 import calendar
 from django.forms.utils import ErrorList
 from events.utils import post_to_telegram_channel, RSVP_LOCK_MESSAGE, rsvp_signup_block_message
+from events.embed_card import (
+    event_card_png,
+    event_embed_description,
+    event_embed_token,
+    group_card_png,
+    group_embed_description,
+    group_embed_token,
+    site_card_png,
+)
 from django.urls import reverse
 from django.conf import settings
 import os
@@ -106,6 +116,8 @@ def home(request):
             models.Q(title__icontains=search_query) |
             models.Q(description__icontains=search_query) |
             models.Q(city__icontains=search_query) |
+            models.Q(state__icontains=search_query) |
+            models.Q(country__icontains=search_query) |
             models.Q(group__name__icontains=search_query)
         )
 
@@ -605,14 +617,9 @@ def event_detail(request, event_id):
     if event.address:
         location_components.append(event.address)
     
-    city_state_parts = []
-    if event.city:
-        city_state_parts.append(event.city)
-    if event.state:
-        city_state_parts.append(event.state)
-    
-    if city_state_parts:
-        location_components.append(", ".join(city_state_parts))
+    place_parts = [part for part in (event.city, event.state, event.country) if part]
+    if place_parts:
+        location_components.append(", ".join(place_parts))
     
     # Do NOT include county in location_components
     location_display_string = ", ".join(filter(None, location_components)) # filter(None, ...) removes empty strings
@@ -684,8 +691,57 @@ def event_detail(request, event_id):
         'edit_event_post': edit_event_post,
         'is_banned_from_event': is_banned_from_event,
         'ban_message': ban_message,
+        'embed_title': event.title,
+        'embed_description': event_embed_description(event),
+        'embed_image_path': (
+            reverse('event_embed_image', args=[event.id]) + '?v=' + event_embed_token(event)
+        ),
     }
     return render(request, 'events/event_detail.html', context)
+
+
+def _cached_embed(cache_key, build):
+    try:
+        cached = cache.get(cache_key)
+    except Exception:
+        cached = None
+    if cached:
+        return cached
+    image = build()
+    try:
+        cache.set(cache_key, image, 60 * 60 * 12)
+    except Exception:
+        pass
+    return image
+
+
+def _embed_response(image):
+    response = HttpResponse(image, content_type='image/png')
+    response['Cache-Control'] = 'public, max-age=86400'
+    return response
+
+
+def site_embed_image(request):
+    return _embed_response(_cached_embed('embed-site-v1', site_card_png))
+
+
+def event_embed_image(request, event_id):
+    event = get_object_or_404(Event.objects.select_related('group'), pk=event_id)
+    token = event_embed_token(event)
+    image = _cached_embed(f'embed-event-{event.id}-{token}', lambda: event_card_png(event))
+    return _embed_response(image)
+
+
+def group_embed_image(request, group_id):
+    group = get_object_or_404(Group, pk=group_id)
+    upcoming_count = group.get_upcoming_events().count()
+    token = group_embed_token(group, upcoming_count)
+    image = _cached_embed(
+        f'embed-group-{group.id}-{token}',
+        lambda: group_card_png(group, upcoming_count),
+    )
+    return _embed_response(image)
+
 
 @login_required
 def create_event(request):
@@ -1014,6 +1070,12 @@ def group_detail(request, group_id):
         'leadership_roles': leadership_roles,
         'leadership_form': leadership_form,
         'can_manage_leadership': can_edit_group,  # or use your own logic
+        'embed_title': group.name,
+        'embed_description': group_embed_description(group, len(upcoming_events)),
+        'embed_image_path': (
+            reverse('group_embed_image', args=[group.id])
+            + '?v=' + group_embed_token(group, len(upcoming_events))
+        ),
     }
     
     return render(request, 'events/group_detail.html', context)

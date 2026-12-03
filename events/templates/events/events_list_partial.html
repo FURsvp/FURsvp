@@ -34,10 +34,10 @@
                     <i class="material-icons">schedule</i>
                     {{ event|event_date_label }}{% if event.start_time %} · {{ event.start_time|time:"g:i A" }}{% if event.timezone %} {{ event|event_timezone_abbr }}{% endif %}{% endif %}
                 </span>
-                {% if event.city %}
+                {% if event|event_place %}
                 <span>
                     <i class="material-icons">location_on</i>
-                    {{ event.city }}{% if event.state %}, <abbr title="{{ event.state }}">{{ event.state|state_abbr }}</abbr>{% endif %}
+                    {{ event|event_place }}
                 </span>
                 {% endif %}
             </div>
@@ -118,10 +118,10 @@
                         <i class="material-icons">schedule</i>
                         {{ event|event_date_label }}{% if event.start_time %} · {{ event.start_time|time:"g:i A" }}{% if event.timezone %} {{ event|event_timezone_abbr }}{% endif %}{% endif %}
                     </span>
-                    {% if event.city %}
+                    {% if event|event_place %}
                     <span>
                         <i class="material-icons">location_on</i>
-                        {{ event.city }}{% if event.state %}, <abbr title="{{ event.state }}">{{ event.state|state_abbr }}</abbr>{% endif %}
+                        {{ event|event_place }}
                     </span>
                     {% endif %}
                 </div>

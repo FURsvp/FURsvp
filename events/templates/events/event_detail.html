@@ -162,7 +162,7 @@
                             </div>
                         </div>
                         {% endif %}
-                        {% if location_display_string %}
+                        {% if location_display_string and not event.is_virtual %}
                         <div class="event-meta-item event-meta-item--full event-meta-item--with-map">
                             <i class="material-icons">place</i>
                             <div class="event-meta-location">
@@ -177,6 +177,28 @@
                                     <i class="material-icons">open_in_new</i>
                                     Open in Google Maps
                                 </a>
+                            </div>
+                        </div>
+                        {% elif event.city or event.state or event.country %}
+                        <div class="event-meta-item event-meta-item--full">
+                            <i class="material-icons">public</i>
+                            <div>
+                                <span class="event-meta-label">Time zone location</span>
+                                <span class="event-meta-value">{% if event.city %}{{ event.city }}{% endif %}{% if event.state %}{% if event.city %}, {% endif %}{{ event.state }}{% endif %}{% if event.country %}{% if event.city or event.state %}, {% endif %}{{ event.country }}{% endif %}</span>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if event.is_virtual %}
+                        <div class="event-meta-item event-meta-item--full">
+                            <i class="material-icons">videocam</i>
+                            <div>
+                                <span class="event-meta-label">Virtual meeting</span>
+                                <span class="event-meta-value">
+                                    {% if event.meeting_place %}{{ event.meeting_place }}{% else %}Online{% endif %}
+                                    {% if event.meeting_link %}
+                                    · <a href="{{ event.meeting_link }}" target="_blank" rel="noopener noreferrer">Join meeting</a>
+                                    {% endif %}
+                                </span>
                             </div>
                         </div>
                         {% endif %}
@@ -603,10 +625,46 @@
                                     <div class="event-wizard-step" data-step="3" data-step-title="Location">
                                         <div class="event-wizard-step-header">
                                             <h2 class="event-wizard-step-heading">Location</h2>
-                                            <p class="event-wizard-step-desc">Where the event takes place. Leave blank for online or TBA events.</p>
+                                            <p class="event-wizard-step-desc">Where the event takes place. A virtual event turns off the street address, city, state, country, and map, and uses the time zone you select.</p>
                                         </div>
                                         <div class="event-editor-panel">
-                                            <div class="auth-field">
+                                            <div class="event-editor-perms">
+                                                <label class="event-editor-perm">
+                                                    {% render_field event_form.is_virtual class="form-check-input" %}
+                                                    <span>Virtual event</span>
+                                                </label>
+                                            </div>
+                                            <div id="virtualMeetingFields" class="mt-3" {% if not event_form.is_virtual.value %}hidden{% endif %}>
+                                                <div class="event-editor-grid">
+                                                    <div class="auth-field mb-0">
+                                                        <label for="{{ event_form.meeting_place.id_for_label }}" class="auth-form-label">Meeting place</label>
+                                                        <div class="input-group auth-input-group">
+                                                            <span class="input-group-text"><i class="material-icons">videocam</i></span>
+                                                            {% render_field event_form.meeting_place class="form-control" placeholder="Zoom, Discord, Google Meet" %}
+                                                        </div>
+                                                        {% if event_form.meeting_place.errors %}<div class="invalid-feedback d-block">{{ event_form.meeting_place.errors }}</div>{% endif %}
+                                                    </div>
+                                                    <div class="auth-field mb-0">
+                                                        <label for="{{ event_form.meeting_link.id_for_label }}" class="auth-form-label">Meeting link</label>
+                                                        <div class="input-group auth-input-group">
+                                                            <span class="input-group-text"><i class="material-icons">link</i></span>
+                                                            {% render_field event_form.meeting_link class="form-control" placeholder="https://" %}
+                                                        </div>
+                                                        {% if event_form.meeting_link.errors %}<div class="invalid-feedback d-block">{{ event_form.meeting_link.errors }}</div>{% endif %}
+                                                    </div>
+                                                </div>
+                                                <div class="auth-field mt-3 mb-0">
+                                                    <label for="{{ event_form.timezone.id_for_label }}" class="auth-form-label">Time zone</label>
+                                                    <div class="input-group auth-input-group">
+                                                        <span class="input-group-text"><i class="material-icons">schedule</i></span>
+                                                        {% render_field event_form.timezone class="form-select" %}
+                                                    </div>
+                                                    {% if event_form.timezone.errors %}<div class="invalid-feedback d-block">{{ event_form.timezone.errors }}</div>{% endif %}
+                                                    <div class="auth-field-help">Start and end times use this time zone.</div>
+                                                </div>
+                                            </div>
+                                            <div id="physicalAddressFields" {% if event_form.is_virtual.value %}hidden{% endif %}>
+                                            <div class="auth-field mt-3">
                                                 <label for="{{ event_form.address.id_for_label }}" class="auth-form-label">Street address</label>
                                                 <div class="input-group auth-input-group">
                                                     <span class="input-group-text"><i class="material-icons">place</i></span>
@@ -617,7 +675,7 @@
                                                 </div>
                                                 {% if event_form.address.errors %}<div class="invalid-feedback d-block">{{ event_form.address.errors }}</div>{% endif %}
                                             </div>
-                                            <div class="event-editor-grid">
+                                            <div class="event-editor-grid event-editor-grid--3">
                                                 <div class="auth-field mb-0">
                                                     <label for="{{ event_form.city.id_for_label }}" class="auth-form-label">City</label>
                                                     <div class="input-group auth-input-group">
@@ -627,13 +685,23 @@
                                                     {% if event_form.city.errors %}<div class="invalid-feedback d-block">{{ event_form.city.errors }}</div>{% endif %}
                                                 </div>
                                                 <div class="auth-field mb-0">
-                                                    <label for="{{ event_form.state.id_for_label }}" class="auth-form-label">State</label>
+                                                    <label for="{{ event_form.state.id_for_label }}" class="auth-form-label">State / province</label>
                                                     <div class="input-group auth-input-group">
                                                         <span class="input-group-text"><i class="material-icons">map</i></span>
-                                                        {% render_field event_form.state class="form-select" %}
+                                                        {% render_field event_form.state class="form-control" placeholder="If applicable" %}
                                                     </div>
                                                     {% if event_form.state.errors %}<div class="invalid-feedback d-block">{{ event_form.state.errors }}</div>{% endif %}
                                                 </div>
+                                                <div class="auth-field mb-0">
+                                                    <label for="{{ event_form.country.id_for_label }}" class="auth-form-label">Country</label>
+                                                    <div class="input-group auth-input-group">
+                                                        <span class="input-group-text"><i class="material-icons">public</i></span>
+                                                        {% render_field event_form.country class="form-control" placeholder="Country" %}
+                                                    </div>
+                                                    {% if event_form.country.errors %}<div class="invalid-feedback d-block">{{ event_form.country.errors }}</div>{% endif %}
+                                                </div>
+                                            </div>
+                                            <div class="auth-field-help mt-2">Turned off for virtual events, including the map.</div>
                                             </div>
                                         </div>
                                     </div>
@@ -759,7 +827,7 @@
                             title: 1, group: 1, description: 1,
                             date: 2, end_date: 2, rsvp_close_date: 2, start_time: 2, end_time: 2,
                             age_restriction: 2, capacity: 2, waitlist_enabled: 2, attendee_list_public: 2,
-                            address: 3, city: 3, state: 3,
+                            address: 3, city: 3, state: 3, country: 3, is_virtual: 3, timezone: 3, meeting_place: 3, meeting_link: 3,
                             accessibility_details: 4,
                             question1_text: 5, question2_text: 5, question3_text: 5
                         };
@@ -787,7 +855,14 @@
                             setTimeout(initTinyMCEEventModal, 50);
                         }
 
+                        function closeTimePickers() {
+                            document.querySelectorAll('input[name="start_time"], input[name="end_time"]').forEach(function (input) {
+                                if (input._flatpickr) input._flatpickr.close();
+                            });
+                        }
+
                         function goToStep(stepNum) {
+                            closeTimePickers();
                             currentStep = Math.max(1, Math.min(TOTAL_STEPS, stepNum));
                             steps.forEach(function (step) {
                                 step.classList.toggle('active', parseInt(step.dataset.step, 10) === currentStep);
@@ -909,6 +984,13 @@
                             allowInput: true,
                             disableMobile: true,
                         });
+                        function dockTimePicker(instance) {
+                            var calendar = instance && instance.calendarContainer;
+                            if (!calendar) return;
+                            calendar.style.top = '';
+                            calendar.style.left = '';
+                            calendar.style.right = '';
+                        }
                         flatpickr('.flatpickr[name="start_time"]', {
                             enableTime: true,
                             noCalendar: true,
@@ -919,6 +1001,8 @@
                             altInputClass: 'form-control',
                             allowInput: true,
                             disableMobile: true,
+                            static: true,
+                            position: dockTimePicker,
                         });
                         flatpickr('.flatpickr[name="end_time"]', {
                             enableTime: true,
@@ -930,6 +1014,8 @@
                             altInputClass: 'form-control',
                             allowInput: true,
                             disableMobile: true,
+                            static: true,
+                            position: dockTimePicker,
                         });
                     });
                 </script>
@@ -1141,7 +1227,7 @@
     integrity="sha384-pEfbADcwebVj4NNOvWFLUkm+FiGTICE5bChpV647czG7OpSqcHNgxM8QawfAkbRO" crossorigin=""></script>
 <script src="{% static 'event-location-map.js' %}?v=20261005k"></script>
 {% endif %}
-<script src="{% static 'event-location-fill.js' %}?v=20261005v"></script>
+<script src="{% static 'event-location-fill.js' %}?v=20261013c"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         // Contact Info Modal
